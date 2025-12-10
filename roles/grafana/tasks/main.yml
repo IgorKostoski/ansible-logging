@@ -1,0 +1,146 @@
+---
+# ==============================================================================
+# Grafana Role - Tasks
+# ==============================================================================
+
+- name: Install dependencies
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - software-properties-common
+      - wget
+      - adduser
+      - libfontconfig1
+    state: present
+    update_cache: true
+
+- name: Create grafana group
+  ansible.builtin.group:
+    name: "{{ grafana_group }}"
+    state: present
+    system: true
+
+- name: Create grafana user
+  ansible.builtin.user:
+    name: "{{ grafana_user }}"
+    group: "{{ grafana_group }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+    home: "{{ grafana_data_dir }}"
+
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ grafana_user }}"
+    group: "{{ grafana_group }}"
+    mode: "0755"
+  loop:
+    - "{{ grafana_install_dir }}"
+    - "{{ grafana_config_dir }}"
+    - "{{ grafana_data_dir }}"
+    - "{{ grafana_data_dir }}/dashboards"
+    - "{{ grafana_log_dir }}"
+    - "{{ grafana_provisioning_dir }}"
+    - "{{ grafana_provisioning_dir }}/datasources"
+    - "{{ grafana_provisioning_dir }}/dashboards"
+
+- name: Check if grafana is installed
+  ansible.builtin.stat:
+    path: "{{ grafana_install_dir }}/bin/grafana-server"
+  register: grafana_binary
+
+- name: Download grafana
+  ansible.builtin.get_url:
+    url: "https://dl.grafana.com/oss/release/grafana-{{ grafana_version }}.linux-amd64.tar.gz"
+    dest: "/tmp/grafana-{{ grafana_version }}.tar.gz"
+    mode: "0644"
+  when: not grafana_binary.stat.exists
+
+- name: Extract grafana
+  ansible.builtin.unarchive:
+    src: "/tmp/grafana-{{ grafana_version }}.tar.gz"
+    dest: "/tmp"
+    remote_src: true
+  when: not grafana_binary.stat.exists
+
+- name: Install grafana
+  ansible.builtin.copy:
+    src: "/tmp/grafana-v{{ grafana_version }}/"
+    dest: "{{ grafana_install_dir }}/"
+    remote_src: true
+    owner: "{{ grafana_user }}"
+    group: "{{ grafana_group }}"
+    mode: preserve
+  when: not grafana_binary.stat.exists
+  notify: Restart grafana
+
+- name: Create grafana configuration
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: "{{ grafana_config_dir }}/grafana.ini"
+    owner: "{{ grafana_user }}"
+    group: "{{ grafana_group }}"
+    mode: "0640"
+  notify: Restart grafana
+
+- name: Configure Prometheus datasource
+  ansible.builtin.template:
+    src: datasource.yml.j2
+    dest: "{{ grafana_provisioning_dir }}/datasources/prometheus.yml"
+    owner: "{{ grafana_user }}"
+    group: "{{ grafana_group }}"
+    mode: "0640"
+  notify: Restart grafana
+
+- name: Configure dashboard provisioning
+  ansible.builtin.template:
+    src: dashboards.yml.j2
+    dest: "{{ grafana_provisioning_dir }}/dashboards/default.yml"
+    owner: "{{ grafana_user }}"
+    group: "{{ grafana_group }}"
+    mode: "0640"
+  notify: Restart grafana
+
+- name: Copy Node Exporter dashboard
+  ansible.builtin.copy:
+    src: node_exporter_dashboard.json
+    dest: "{{ grafana_data_dir }}/dashboards/node_exporter.json"
+    owner: "{{ grafana_user }}"
+    group: "{{ grafana_group }}"
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Create systemd service
+  ansible.builtin.template:
+    src: grafana.service.j2
+    dest: /etc/systemd/system/grafana.service
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart grafana
+
+- name: Start and enable grafana
+  ansible.builtin.systemd:
+    name: grafana
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Wait for grafana to be ready
+  ansible.builtin.uri:
+    url: "http://localhost:{{ grafana_port }}/api/health"
+    status_code: 200
+  register: result
+  until: result.status == 200
+  retries: 30
+  delay: 2
+
+- name: Cleanup temp files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/tmp/grafana-{{ grafana_version }}.tar.gz"
+    - "/tmp/grafana-v{{ grafana_version }}"

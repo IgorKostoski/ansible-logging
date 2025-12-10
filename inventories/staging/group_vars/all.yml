@@ -1,0 +1,22 @@
+---
+# ==============================================================================
+# Global Variables - Homework #5 (Loki + Promtail)
+# ==============================================================================
+
+# Monitoring server internal IP
+loki_url: "http://10.10.10.21:3100"
+
+# Grafana settings
+grafana_admin_user: admin
+grafana_admin_password: "homework5admin"
+grafana_anonymous_enabled: true
+grafana_anonymous_org_role: Viewer
+
+# Loki settings
+loki_retention_period: "168h"
+
+# Promtail settings
+promtail_log_paths:
+  - /var/log/syslog
+  - /var/log/auth.log
+  - /var/log/*.log

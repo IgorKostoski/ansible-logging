@@ -1,0 +1,85 @@
+# ==============================================================================
+# GitLab CI/CD Pipeline - Homework #5
+# Grafana + Loki Logging Stack
+# ==============================================================================
+
+stages:
+  - validate
+  - lint
+  - deploy
+
+variables:
+  ANSIBLE_HOST_KEY_CHECKING: "false"
+  ANSIBLE_FORCE_COLOR: "true"
+
+# ==============================================================================
+# Validate Stage
+# ==============================================================================
+
+validate:ansible:
+  stage: validate
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache ansible
+  script:
+    - ansible-playbook --syntax-check playbooks/site.yml
+    - ansible-playbook --syntax-check playbooks/loki-stack.yml
+    - ansible-playbook --syntax-check playbooks/promtail.yml
+  rules:
+    - changes:
+        - playbooks/**/*
+        - roles/**/*
+
+# ==============================================================================
+# Lint Stage
+# ==============================================================================
+
+lint:yaml:
+  stage: lint
+  image: pipelinecomponents/yamllint:latest
+  script:
+    - yamllint -d relaxed . || true
+  allow_failure: true
+
+# ==============================================================================
+# Deploy Stage (Manual)
+# ==============================================================================
+
+.deploy_template: &deploy_template
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache ansible openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - ssh-keyscan -H 84.201.132.42 >> ~/.ssh/known_hosts 2>/dev/null || true
+    - ssh-keyscan -H 89.169.155.235 >> ~/.ssh/known_hosts 2>/dev/null || true
+    - ssh-keyscan -H 89.169.142.37 >> ~/.ssh/known_hosts 2>/dev/null || true
+    - ssh-keyscan -H 62.84.117.77 >> ~/.ssh/known_hosts 2>/dev/null || true
+  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+deploy:loki-stack:
+  <<: *deploy_template
+  script:
+    - ansible-playbook -i inventories/staging/hosts.ini playbooks/loki-stack.yml
+  environment:
+    name: staging
+    url: http://84.201.132.42:3000
+
+deploy:promtail:
+  <<: *deploy_template
+  script:
+    - ansible-playbook -i inventories/staging/hosts.ini playbooks/promtail.yml
+  environment:
+    name: staging
+
+deploy:full:
+  <<: *deploy_template
+  script:
+    - ansible-playbook -i inventories/staging/hosts.ini playbooks/site.yml
+  environment:
+    name: staging
+    url: http://84.201.132.42:3000

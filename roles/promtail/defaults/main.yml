@@ -1,0 +1,22 @@
+---
+# ==============================================================================
+# Promtail Role - Default Variables
+# ==============================================================================
+
+promtail_version: "2.9.3"
+promtail_user: promtail
+promtail_group: promtail
+
+promtail_install_dir: /opt/promtail
+promtail_config_dir: /etc/promtail
+promtail_positions_dir: /var/lib/promtail
+
+promtail_http_port: 9080
+
+# Loki server URL (set in group_vars)
+loki_url: "http://localhost:3100"
+
+# Log paths to collect
+promtail_log_paths:
+  - /var/log/syslog
+  - /var/log/auth.log

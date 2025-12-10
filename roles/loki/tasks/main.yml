@@ -1,0 +1,110 @@
+---
+# ==============================================================================
+# Loki Role - Tasks
+# ==============================================================================
+
+- name: Create loki group
+  ansible.builtin.group:
+    name: "{{ loki_group }}"
+    state: present
+    system: true
+
+- name: Create loki user
+  ansible.builtin.user:
+    name: "{{ loki_user }}"
+    group: "{{ loki_group }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ loki_user }}"
+    group: "{{ loki_group }}"
+    mode: "0755"
+  loop:
+    - "{{ loki_install_dir }}"
+    - "{{ loki_config_dir }}"
+    - "{{ loki_data_dir }}"
+    - "{{ loki_data_dir }}/chunks"
+    - "{{ loki_data_dir }}/boltdb-shipper-active"
+    - "{{ loki_data_dir }}/boltdb-shipper-cache"
+
+- name: Check if loki is installed
+  ansible.builtin.stat:
+    path: "{{ loki_install_dir }}/loki"
+  register: loki_binary
+
+- name: Download loki
+  ansible.builtin.get_url:
+    url: "https://github.com/grafana/loki/releases/download/v{{ loki_version }}/loki-linux-amd64.zip"
+    dest: "/tmp/loki-{{ loki_version }}.zip"
+    mode: "0644"
+  when: not loki_binary.stat.exists
+
+- name: Install unzip
+  ansible.builtin.apt:
+    name: unzip
+    state: present
+
+- name: Extract loki
+  ansible.builtin.unarchive:
+    src: "/tmp/loki-{{ loki_version }}.zip"
+    dest: "/tmp"
+    remote_src: true
+  when: not loki_binary.stat.exists
+
+- name: Install loki binary
+  ansible.builtin.copy:
+    src: "/tmp/loki-linux-amd64"
+    dest: "{{ loki_install_dir }}/loki"
+    remote_src: true
+    owner: "{{ loki_user }}"
+    group: "{{ loki_group }}"
+    mode: "0755"
+  when: not loki_binary.stat.exists
+  notify: Restart loki
+
+- name: Create loki configuration
+  ansible.builtin.template:
+    src: loki-config.yml.j2
+    dest: "{{ loki_config_dir }}/loki-config.yml"
+    owner: "{{ loki_user }}"
+    group: "{{ loki_group }}"
+    mode: "0644"
+  notify: Restart loki
+
+- name: Create systemd service
+  ansible.builtin.template:
+    src: loki.service.j2
+    dest: /etc/systemd/system/loki.service
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart loki
+
+- name: Start and enable loki
+  ansible.builtin.systemd:
+    name: loki
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Wait for loki to be ready
+  ansible.builtin.uri:
+    url: "http://localhost:{{ loki_http_port }}/ready"
+    status_code: 200
+  register: result
+  until: result.status == 200
+  retries: 30
+  delay: 2
+
+- name: Cleanup temp files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/tmp/loki-{{ loki_version }}.zip"
+    - "/tmp/loki-linux-amd64"

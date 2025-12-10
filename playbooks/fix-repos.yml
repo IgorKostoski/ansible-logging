@@ -1,0 +1,26 @@
+---
+- name: Fix APT repositories
+  hosts: all
+  become: true
+  tasks:
+    - name: Remove broken repository files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/apt/sources.list.d/yandex-mirror.list
+        - /etc/apt/sources.list.d/backports.list
+      ignore_errors: true
+
+    - name: Fix sources.list for Debian
+      ansible.builtin.copy:
+        content: |
+          deb http://deb.debian.org/debian bullseye main contrib non-free
+          deb http://deb.debian.org/debian bullseye-updates main contrib non-free
+          deb http://security.debian.org/debian-security bullseye-security main contrib non-free
+        dest: /etc/apt/sources.list
+        mode: '0644'
+
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true

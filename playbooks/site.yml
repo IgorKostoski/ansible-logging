@@ -1,0 +1,28 @@
+---
+# ==============================================================================
+# Main Site Playbook - Homework #5
+# Grafana + Loki Logging Stack
+# ==============================================================================
+
+- name: Deploy Node Exporter on all servers
+  hosts: exporters
+  become: true
+  roles:
+    - role: ../roles/node_exporter
+      tags: ['node_exporter', 'exporters']
+
+- name: Deploy Loki Stack on monitoring server
+  hosts: monitoring
+  become: true
+  roles:
+    - role: ../roles/loki
+      tags: ['loki', 'monitoring']
+    - role: ../roles/grafana
+      tags: ['grafana', 'monitoring']
+
+- name: Deploy Promtail on all target servers
+  hosts: promtail
+  become: true
+  roles:
+    - role: ../roles/promtail
+      tags: ['promtail', 'logging']

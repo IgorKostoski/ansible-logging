@@ -1,0 +1,47 @@
+---
+# ==============================================================================
+# Loki Stack Playbook
+# Deploy Loki + Grafana on monitoring server
+# ==============================================================================
+
+- name: Deploy Loki Stack
+  hosts: monitoring
+  become: true
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install common packages
+      ansible.builtin.apt:
+        name:
+          - curl
+          - wget
+          - unzip
+        state: present
+
+  roles:
+    - role: ../roles/loki
+      tags: ['loki']
+
+    - role: ../roles/grafana
+      tags: ['grafana']
+
+  post_tasks:
+    - name: Show access information
+      ansible.builtin.debug:
+        msg: |
+          ============================================
+          Loki Stack Deployed!
+          ============================================
+          
+          Loki:    http://\{\{ ansible_host }}:3100
+          Grafana: http://\{\{ ansible_host }}:3000
+          
+          Grafana Login:
+            User: {{ grafana_admin_user }}
+            Pass: {{ grafana_admin_password }}
+          
+          ============================================

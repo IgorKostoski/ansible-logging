@@ -1,0 +1,29 @@
+---
+# ==============================================================================
+# Grafana Role - Default Variables
+# ==============================================================================
+
+grafana_version: "10.2.2"
+grafana_user: grafana
+grafana_group: grafana
+
+grafana_install_dir: /opt/grafana
+grafana_config_dir: /etc/grafana
+grafana_data_dir: /var/lib/grafana
+grafana_log_dir: /var/log/grafana
+grafana_provisioning_dir: /etc/grafana/provisioning
+
+grafana_port: 3000
+grafana_domain: localhost
+
+# Admin credentials - CHANGE IN PRODUCTION!
+grafana_admin_user: admin
+grafana_admin_password: admin123
+
+# Security
+grafana_allow_sign_up: false
+grafana_anonymous_enabled: false
+grafana_anonymous_org_role: Viewer
+
+# Prometheus datasource
+grafana_prometheus_url: "http://localhost:9090"

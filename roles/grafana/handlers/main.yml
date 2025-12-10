@@ -1,0 +1,14 @@
+---
+# ==============================================================================
+# Grafana Role - Handlers
+# ==============================================================================
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart grafana
+  ansible.builtin.systemd:
+    name: grafana
+    state: restarted
+    enabled: true

@@ -1,0 +1,15 @@
+# ==============================================================================
+# Yandex Cloud Terraform Variables
+
+# ==============================================================================
+
+# Required: Your Yandex Cloud credentials
+yc_token     = "y0__xDVgI-QBxjB3RMg5tHYqBUwx6Kt5AfzYIXHmZpu__zmngTJumRw5MwXHg"
+yc_cloud_id  = "b1g7tslluif9l8vmft4g"
+yc_folder_id = "b1ga6d9rmmmfo59vh75m"
+
+# Optional: Customize these if needed
+# yc_zone             = "ru-central1-a"
+# ssh_user            = "ubuntu"
+# ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+# use_preemptible     = true
